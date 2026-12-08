@@ -3,13 +3,12 @@
 Push-to-talk dictation for macOS. Hold a hotkey, speak, release, and your words are typed into whatever app you're using.
 
 Speech recognition runs **locally** on Apple Silicon using OpenAI's Whisper model through MLX. There are no API keys, no cloud calls and no per-use cost.
-
-<!-- TODO: add a short demo GIF here -->
+>> Why? Because Apple's dictation service sucks, and WhisprFlow is expensive. WordFlow is free and accurate.
 
 ## How it works
 
 1. A `pynput` listener tracks **Right ⌘** and **]**. `update_recording()` compares the state the keys ask for with the current state, so recording starts and stops exactly once per press.
-2. While both keys are held, a `sounddevice.InputStream` callback appends each audio block (a copy) to a list.
+2. While both keys are held, a `sounddevice.InputStream` callback appends a copy of each audio block to a list.
 3. On release, the blocks are joined into one array and flattened to 1D. Recordings shorter than 0.5 s are ignored.
 4. The audio is resampled from 48 kHz (the mic's native rate) to 16 kHz (what Whisper expects) using SciPy.
 5. `mlx-whisper` transcribes the array directly from memory. No audio file is written.
@@ -19,7 +18,7 @@ Speech recognition runs **locally** on Apple Silicon using OpenAI's Whisper mode
 
 - macOS on Apple Silicon (MLX requires it)
 - Python 3.12 <!-- TODO: confirm with `python --version` inside your venv -->
-- macOS permissions for the app you launch Python from (Terminal or VS Code): Microphone, Input Monitoring (to see the hotkeys) and Accessibility (to type the text) <!-- TODO: check these names and menus against System Settings on your machine -->
+- macOS permissions for the app you launch Python from (Terminal or VS Code): Microphone, Input Monitoring (to see the hotkeys) and Accessibility (to type the text)
 
 ## Install and run
 
@@ -46,17 +45,17 @@ The text is typed into the app you're focused on, so click into a text field fir
 
 ## Testing
 
-Self-recorded test with a heater fan running in the background: 7 passages, 800 words, 5 substitution errors and no deletions or insertions, about **0.63% word error rate**. <!-- TODO: add how you normalised the text (case, punctuation) -->
+Self-recorded test with a fan running in the background: 7 passages, 800 words, 5 substitution errors and no deletions or insertions, about **0.63% word error rate**.
 
 This is a small sample and one speaker's voice. Treat it as indicative, not as a benchmark.
 
 ## Design decisions
 
-- **`InputStream`, not `sd.rec()`.** `sd.rec()` needs the number of samples up front. With push-to-talk the length isn't known until the keys are released.
+- **`InputStream` used instead of `sd.rec()`.** `sd.rec()` needed the number of samples up front. With push-to-talk the length isn't known until the keys are released.
 - **Copy each block.** PortAudio reuses one buffer and overwrites it for every chunk. Appending `indata` directly stored the same memory many times, so every block ended up holding the last, silent chunk, and Whisper answered "Thank you." to a 5 second sentence. Appending `indata.copy()` fixed it.
 - **Resample to 16 kHz.** The mic records at 48 kHz. Passing it unchanged gave garbled transcripts.
-- **Push-to-talk, not toggle.** The two keys sit close together and there is no state to get stuck.
-- **Type the text, don't paste it.** Typing leaves the clipboard alone.
+- **Push-to-talk, not toggle.** Easier to use on the go, and harder to forget that it is active.
+- **Type the text, don't paste it.** Typing keeps whatever is already stored by the clipboard.
 - **Warm the model at startup.** `transcribe()` caches the model after its first call, so a dummy one-second silent clip runs at launch and the first real dictation isn't slow.
 - **Model.** I tried `whisper-large-v3`, `whisper-large-v3-turbo` and `whisper-turbo`, and chose `whisper-turbo` as the fastest with comparable accuracy.
 
